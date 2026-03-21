@@ -35,7 +35,7 @@ const FALLBACK_SUGGESTIONS: Record<AiMode, Suggestion[]> = {
 
 // Helper to ensure we have the key or throw a friendly error handled by UI
 const getClient = () => {
-  const apiKey = process.env.API_KEY;
+  const apiKey = process.env.API_KEY || import.meta.env.VITE_GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("API Key is missing. Please check your environment configuration.");
   }
