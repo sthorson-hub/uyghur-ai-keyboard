@@ -1,0 +1,16 @@
+{
+  "name": "ئۇيغۇر AI Assistant",
+  "description": "Native Uyghur AI Keyboard and Messaging Assistant powered by Gemini 3 Pro and 2.5 Flash. Preserving language through intelligent digital expression.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "ios": {
+    "bundleId": "com.uyghur.ai.keyboard",
+    "appGroup": "group.com.uyghur.ai",
+    "permissions": {
+      "microphone": "Required for voice-to-text transcription directly in the keyboard extension.",
+      "camera": "Required for scanning Uyghur documents and physical books into the knowledge base."
+    }
+  }
+}
