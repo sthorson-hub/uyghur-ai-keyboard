@@ -4,6 +4,7 @@ import { getFeedbackHistory, clearLearningData, extractTextFromPdf } from '../se
 import { ingestReferenceMaterial, getReferenceChunks, clearReferenceMaterial, exportForMobileSync } from '../services/ragService';
 import { NativeBridge } from '../services/nativeBridge';
 import { FeedbackPayload, FeedbackType } from '../types';
+import { LinguisticVisualizer } from './LinguisticVisualizer';
 
 export const LearningDashboard: React.FC = () => {
   const [history, setHistory] = useState<FeedbackPayload[]>([]);
@@ -17,6 +18,19 @@ export const LearningDashboard: React.FC = () => {
   const [learningStatus, setLearningStatus] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' ? !navigator.onLine : false);
+
+  useEffect(() => {
+    const handleOnline = () => setOffline(false);
+    const handleOffline = () => setOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     loadData();
@@ -93,6 +107,9 @@ export const LearningDashboard: React.FC = () => {
       let extractedText = "";
 
       if (file.type === 'application/pdf') {
+        if (offline) {
+          throw new Error("Unable to study PDFs while offline. Multimodal analysis of books requires internet access. Please drop a local .txt file instead!");
+        }
         if (file.size > 35 * 1024 * 1024) {
            throw new Error("This volume is too large for a single scan (35MB limit).");
         }
@@ -311,6 +328,11 @@ export const LearningDashboard: React.FC = () => {
               <p className="text-[10px] text-indigo-100 leading-relaxed opacity-80">If you wish to clear all reference knowledge and start a new study cycle, click here.</p>
            </div>
         </div>
+      </div>
+
+      {/* D3 Linguistic Relationships Visualizer */}
+      <div className="mb-12">
+        <LinguisticVisualizer />
       </div>
 
       {/* History Table */}

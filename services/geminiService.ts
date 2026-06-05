@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type, Schema } from "@google/genai";
+import { GoogleGenAI, Type, Schema, ThinkingLevel } from "@google/genai";
 import { AiMode, Suggestion, FeedbackPayload, FeedbackType } from "../types";
 import { retrieveRelevantChunks } from "./ragService";
 
@@ -35,11 +35,18 @@ const FALLBACK_SUGGESTIONS: Record<AiMode, Suggestion[]> = {
 
 // Helper to ensure we have the key or throw a friendly error handled by UI
 const getClient = () => {
-  const apiKey = process.env.API_KEY || import.meta.env.VITE_GEMINI_API_KEY;
+  const apiKey = process.env.API_KEY || (import.meta as any).env?.VITE_GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("API Key is missing. Please check your environment configuration.");
   }
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build'
+      }
+    }
+  });
 };
 
 const SUGGESTION_SCHEMA: Schema = {
@@ -97,7 +104,7 @@ export const generateUyghurSuggestions = async (
     const ai = getClient();
     let prompt = "";
     let temperature = 0.7;
-    let thinkingBudget = 0; // Default no thinking for flash-like speed
+    let thinkingLevel: ThinkingLevel = ThinkingLevel.LOW;
 
     const history = getFeedbackHistory();
     const positiveExamples = history
@@ -120,30 +127,30 @@ export const generateUyghurSuggestions = async (
     switch (mode) {
       case AiMode.COMPLETE:
         temperature = 1.0; 
-        thinkingBudget = 2000; // Allow some reasoning for creative completion
+        thinkingLevel = ThinkingLevel.MINIMAL; // Complete suggestions should be instantaneous
         prompt = `Complete this Uyghur thought: "${input}"\nSuggestions: 3 completions.${learningContext}${ragContext}`;
         break;
       case AiMode.CORRECT:
         temperature = 0.3; 
-        thinkingBudget = 4000; // High reasoning for grammar accuracy
+        thinkingLevel = ThinkingLevel.HIGH; // High reasoning for grammar accuracy check
         prompt = `Grammar check: "${input}"\nSuggestions: 3 corrections.${learningContext}${ragContext}`;
         break;
       case AiMode.TRANSLATE:
         temperature = 0.8; 
-        thinkingBudget = 3000; // Moderate reasoning for translation nuance
+        thinkingLevel = ThinkingLevel.LOW; // Low-to-moderate thinking for quick translation
         prompt = `Translate to Uyghur: "${input}"\nSuggestions: 3 translations.${learningContext}${ragContext}`;
         break;
     }
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-pro-preview",
+      model: "gemini-3.5-flash",
       contents: prompt,
       config: {
         systemInstruction: baseInstruction + " Always reply with valid JSON containing a list of suggestions.",
         responseMimeType: "application/json",
         responseSchema: SUGGESTION_SCHEMA,
         temperature: temperature,
-        thinkingConfig: { thinkingBudget: thinkingBudget }
+        thinkingConfig: { thinkingLevel: thinkingLevel }
       },
     });
 
@@ -159,6 +166,25 @@ export const generateUyghurSuggestions = async (
     }));
   } catch (error) {
     console.error("Gemini API Error, falling back to local dataset:", error);
+    try {
+      const relevantChunks = retrieveRelevantChunks(input, mode, 3);
+      if (relevantChunks && relevantChunks.length > 0) {
+        const ragSuggestions = relevantChunks.map((chunk, idx) => {
+          let text = chunk.text;
+          if (text.length > 85) {
+            text = text.substring(0, 85) + "...";
+          }
+          return {
+            id: `offline-rag-${chunk.id || idx}-${idx}`,
+            text: text,
+            explanation: `[Offline Local RAG] Source: ${chunk.metadata?.source || 'Knowledge Base'}`
+          };
+        });
+        return [...ragSuggestions, ...FALLBACK_SUGGESTIONS[mode]].slice(0, 5);
+      }
+    } catch (ragError) {
+      console.error("Failed to fetch offline RAG suggestions", ragError);
+    }
     return FALLBACK_SUGGESTIONS[mode];
   }
 };
@@ -188,7 +214,7 @@ export const transcribeAudio = async (
     let prompt = `Transcribe this audio ${isUyghur ? "into Uyghur Arabic script" : "into English"}.`;
     
     const response = await ai.models.generateContent({
-      model: "gemini-3-pro-preview",
+      model: "gemini-3.5-flash",
       contents: {
         parts: [
           { inlineData: { mimeType: mimeType, data: base64Audio } },
@@ -198,7 +224,7 @@ export const transcribeAudio = async (
       config: {
         systemInstruction: systemInstruction,
         temperature: 0.0,
-        thinkingConfig: { thinkingBudget: 2000 }
+        thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } // Instant transcription transcription response
       }
     });
     
@@ -220,15 +246,12 @@ export const extractTextFromPdf = async (file: File): Promise<string> => {
     });
 
     const response = await ai.models.generateContent({
-      model: "gemini-3-pro-preview",
+      model: "gemini-3.5-flash",
       contents: {
         parts: [
           { inlineData: { mimeType: "application/pdf", data: base64Data } },
           { text: "Extract all text verbatim, preserving line breaks. Use your advanced vision reasoning to ensure complex Uyghur ligatures are captured correctly." }
         ]
-      },
-      config: {
-        thinkingConfig: { thinkingBudget: 4000 }
       }
     });
     return response.text ? response.text.trim() : "";

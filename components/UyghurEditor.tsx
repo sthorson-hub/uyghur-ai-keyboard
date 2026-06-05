@@ -21,11 +21,34 @@ function blobToBase64(blob: Blob): Promise<string> {
 }
 
 export const UyghurEditor: React.FC = () => {
-  const [input, setInput] = useState('');
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' ? !navigator.onLine : false);
+
+  useEffect(() => {
+    const handleOnline = () => setOffline(false);
+    const handleOffline = () => setOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const [input, setInput] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('uyghur_editor_draft_input') || '';
+    }
+    return '';
+  });
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [quickPredictions, setQuickPredictions] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<AiMode>(AiMode.COMPLETE);
+  const [mode, setMode] = useState<AiMode>(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('uyghur_editor_ai_mode') as AiMode) || AiMode.COMPLETE;
+    }
+    return AiMode.COMPLETE;
+  });
   const [error, setError] = useState<string | null>(null);
   const [showKeyboard, setShowKeyboard] = useState(false);
   
@@ -41,11 +64,39 @@ export const UyghurEditor: React.FC = () => {
   const audioChunksRef = useRef<Blob[]>([]);
   
   // Chat state
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [chatInput, setChatInput] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    if (typeof window !== 'undefined') {
+      const stored = localStorage.getItem('uyghur_editor_chat_messages');
+      return stored ? JSON.parse(stored) : [];
+    }
+    return [];
+  });
+  const [chatInput, setChatInput] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('uyghur_editor_draft_chat_input') || '';
+    }
+    return '';
+  });
   const [appMode, setAppMode] = useState<SimulatedApp>(SimulatedApp.IMESSAGE);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-Save hooks for Offline Resilience
+  useEffect(() => {
+    localStorage.setItem('uyghur_editor_draft_input', input);
+  }, [input]);
+
+  useEffect(() => {
+    localStorage.setItem('uyghur_editor_draft_chat_input', chatInput);
+  }, [chatInput]);
+
+  useEffect(() => {
+    localStorage.setItem('uyghur_editor_chat_messages', JSON.stringify(messages));
+  }, [messages]);
+
+  useEffect(() => {
+    localStorage.setItem('uyghur_editor_ai_mode', mode);
+  }, [mode]);
   
   // Ref to track latest input to avoid stale closures in transcription callbacks
   const latestInputRef = useRef('');
@@ -165,6 +216,10 @@ export const UyghurEditor: React.FC = () => {
   };
 
   const toggleRecording = async () => {
+    if (offline) {
+      setError("Voice transcribing is unavailable offline. Please check your internet connection.");
+      return;
+    }
     if (isRecording) {
       mediaRecorderRef.current?.stop();
       setIsRecording(false);
@@ -290,10 +345,41 @@ export const UyghurEditor: React.FC = () => {
                   {isRecording ? 'Stop' : 'Voice'}
                 </button>
              </div>
+             <div className="absolute bottom-4 right-4 flex items-center gap-2">
+                {(input.trim() || chatInput.trim() || messages.length > 0) && (
+                   <button 
+                     onClick={() => {
+                       if (confirm("Clear current text draft and chat history?")) {
+                         setInput('');
+                         setChatInput('');
+                         setMessages([]);
+                         setSuggestions([]);
+                         setError(null);
+                       }
+                     }}
+                     className="px-3 py-1.5 bg-slate-100/80 hover:bg-slate-200 text-slate-500 rounded-xl text-[10px] font-black uppercase tracking-wider border border-slate-200 transition-all flex items-center gap-1.5 shadow-sm active:scale-95"
+                     title="Clear draft and reset chat"
+                   >
+                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                     Clear Draft
+                   </button>
+                )}
+             </div>
            </div>
         </div>
 
         {/* Keyboard and Suggestions Area */}
+        {offline && (
+          <div className="bg-amber-50 border border-amber-200 px-4 py-3 rounded-2xl flex items-start gap-4 animate-fade-in text-slate-700 shadow-sm shrink-0">
+            <span className="text-lg">⚠️</span>
+            <div>
+              <h4 className="text-xs font-black text-amber-800 uppercase tracking-wider">Offline Sync Active</h4>
+              <p className="text-[10px] text-slate-600 leading-normal mt-0.5">
+                No internet connection detected. Auto-suggest will use offline reference books (Knowledge Base chunks) and zero-latency local dictionary predictions.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="flex-1 flex flex-col gap-4 overflow-hidden">
            {showKeyboard ? (
               <div className="animate-fade-in-up">
