@@ -1,10 +1,9 @@
 import React from 'react';
 
 export enum AppTab {
-  EDITOR = 'EDITOR',
-  ARCHITECTURE = 'ARCHITECTURE',
-  LEARNING = 'LEARNING',
-  ABOUT = 'ABOUT'
+  WRITE = 'WRITE',
+  GRAMMAR = 'GRAMMAR',
+  HISTORY = 'HISTORY',
 }
 
 export enum AiMode {
@@ -13,32 +12,16 @@ export enum AiMode {
   TRANSLATE = 'TRANSLATE'
 }
 
-export enum SimulatedApp {
-  IMESSAGE = 'IMESSAGE',
-  WHATSAPP = 'WHATSAPP',
-  WECHAT = 'WECHAT',
-  MESSENGER = 'MESSENGER'
-}
-
 export interface Suggestion {
-  id: string; // Added ID for tracking feedback
+  id: string;
   text: string;
   explanation?: string;
 }
 
-export interface ArchitectureNode {
-  id: string;
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-  color: string;
-}
-
-export interface ChatMessage {
+export interface HistoryEntry {
   id: string;
   text: string;
-  isUser: boolean;
-  timestamp: string;
+  timestamp: number;
 }
 
 export enum FeedbackType {
@@ -55,19 +38,17 @@ export interface FeedbackPayload {
   timestamp: number;
 }
 
-// --- RAG Interfaces ---
-
 export interface ReferenceChunk {
   id: string;
   text: string;
   metadata: {
     source: string;
-    language: string; // 'uyghur'
-    script: string; // 'arabic'
-    level: string; // 'advanced'
-    style: string; // 'idiomatic'
-    role: string; // 'grammar_authority'
-    weight: number; // 0.2
-    chunkType?: 'short' | 'long'; // Added for dynamic retrieval
+    language: string;
+    script: string;
+    level: string;
+    style: string;
+    role: string;
+    weight: number;
+    chunkType?: 'short' | 'long';
   };
 }
