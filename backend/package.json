@@ -1,0 +1,9 @@
+{
+  "name": "uyghur-ai-backend",
+  "version": "1.0.0",
+  "description": "Backend proxy for Uyghur AI keyboard — keeps Gemini API key server-side",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -20,8 +20,6 @@
         <key>NSExtensionPrincipalClass</key>
         <string>$(PRODUCT_MODULE_NAME).KeyboardViewController</string>
     </dict>
-    <key>GeminiAPIKey</key>
-    <string>AIzaSyCYCzvA1A_yWQz7MoSdDgC0RyB3CPra6j8</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleDisplayName</key>
