@@ -39,7 +39,7 @@ Rules:
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -47,8 +47,7 @@ Rules:
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.8,
-            maxOutputTokens: 300,
-            responseMimeType: 'application/json',
+            maxOutputTokens: 512,
           },
         }),
         signal: AbortSignal.timeout(10000), // 10s timeout
@@ -66,7 +65,9 @@ Rules:
       return res.status(200).json({ suggestions: [] });
     }
 
-    const parsed = JSON.parse(text.trim());
+    // Strip markdown code fences if present (e.g. ```json ... ```)
+    const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+    const parsed = JSON.parse(cleaned);
     const suggestions = Array.isArray(parsed?.suggestions)
       ? parsed.suggestions.slice(0, 3)
       : [];

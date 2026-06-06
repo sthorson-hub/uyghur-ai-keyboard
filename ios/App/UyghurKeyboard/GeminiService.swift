@@ -6,7 +6,7 @@ class GeminiService {
 
     // Backend proxy URL — API key lives on the server, never in the app
     // Update this to your deployed Vercel URL once deployed
-    private let proxyEndpoint = "https://uyghur-ai.vercel.app/api/suggest"
+    private let proxyEndpoint = "https://backend-sthorson.vercel.app/api/suggest"
 
     // MARK: - Offline fallback dictionary
     // Keyed by common Uyghur prefixes — shown instantly when network is unavailable
