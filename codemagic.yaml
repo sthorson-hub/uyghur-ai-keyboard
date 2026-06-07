@@ -1,0 +1,55 @@
+workflows:
+  ios-app-store:
+    name: iOS App Store Release
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: 26.5
+      cocoapods: default
+      vars:
+        BUNDLE_ID: "com.uyghur.ai"
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+      app_store_connect:
+        auth: integration
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.uyghur.ai
+    scripts:
+      - name: Install Node dependencies
+        script: npm install
+      - name: Build web assets
+        script: npm run build
+      - name: Sync Capacitor
+        script: npx cap sync ios
+      - name: Install CocoaPods
+        script: |
+          cd ios/App
+          pod install
+      - name: Build and archive
+        script: |
+          cd ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath /tmp/UyghurAI.xcarchive \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM=5WH94S8AYH \
+            archive
+      - name: Export IPA
+        script: |
+          xcodebuild \
+            -exportArchive \
+            -archivePath /tmp/UyghurAI.xcarchive \
+            -exportPath /tmp/UyghurAI_export \
+            -exportOptionsPlist ios/App/ExportOptions.plist
+    artifacts:
+      - /tmp/UyghurAI_export/*.ipa
+      - /tmp/UyghurAI.xcarchive
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
